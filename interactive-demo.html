@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warp Multi-Agent Demo - Interactive</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: #0d0e0f;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .warp-window {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: #1a1b1e;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            border-bottom: 1px solid #2a2b2e;
+            justify-content: space-between;
+        }
+
+        .traffic-lights {
+            display: flex;
+            gap: 8px;
+        }
+
+        .traffic-light {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .red { background: #ff5f57; }
+        .yellow { background: #ffbd2e; }
+        .green { background: #28ca42; }
+
+        .window-title {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 13px;
+            color: #999;
+        }
+
+        .agent-hub-btn {
+            background: #2d6cdf;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .agent-hub-btn:hover {
+            background: #3b7ef6;
+        }
+
+        /* Main Container */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .agent-sidebar {
+            width: 280px;
+            background: #14151a;
+            border-right: 1px solid #2a2b2e;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #2a2b2e;
+            background: #1a1b1e;
+        }
+
+        .sidebar-title {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .sidebar-subtitle {
+            font-size: 11px;
+            color: #7a7a7a;
+        }
+
+        .agents-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .agent-item {
+            background: #1a1b1e;
+            border: 1px solid #2a2b2e;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .agent-item:hover {
+            border-color: #3a3b3e;
+        }
+
+        .agent-item.selected {
+            background: #2d6cdf22;
+            border-color: #2d6cdf;
+        }
+
+        .agent-item-name {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .agent-item-status {
+            font-size: 9px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 6px;
+        }
+
+        .status-running {
+            background: #2d6cdf33;
+            color: #4d9eff;
+        }
+
+        .status-complete {
+            background: #28ca4233;
+            color: #3dd156;
+        }
+
+        .status-needs-approval {
+            background: #ff9d0033;
+            color: #ffb84d;
+            animation: pulse 2s infinite;
+        }
+
+        .status-waiting {
+            background: #7a7a7a33;
+            color: #9a9a9a;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .agent-item-task {
+            font-size: 11px;
+            color: #9a9a9a;
+            margin-bottom: 6px;
+        }
+
+        .branch-tag {
+            background: #2a2b2e;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-family: 'Monaco', monospace;
+            color: #7a7a7a;
+        }
+
+        /* Terminal */
+        .terminal-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #0d0e0f;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .terminal-line {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 4px;
+            white-space: pre-wrap;
+        }
+
+        .prompt {
+            color: #4d9eff;
+        }
+
+        .user-input {
+            color: #fff;
+            background: #14151a;
+            border: 1px solid #2d6cdf;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+        }
+
+        /* Input Box */
+        .input-container {
+            background: #14151a;
+            border: 1px solid #2a2b2e;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 16px 0;
+            display: flex;
+            gap: 8px;
+        }
+
+        .input-box {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: 'Monaco', monospace;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .send-btn {
+            background: #2d6cdf;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .send-btn:hover {
+            background: #3b7ef6;
+        }
+
+        /* Plan Card */
+        .plan-card {
+            background: #14151a;
+            border: 1px solid #2d6cdf;
+            border-radius: 12px;
+            margin: 16px 0;
+            overflow: hidden;
+            animation: slideIn 0.3s ease-out;
+            max-height: 70vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .plan-header {
+            background: linear-gradient(135deg, #2d6cdf 0%, #5b8def 100%);
+            padding: 16px;
+        }
+
+        .plan-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .plan-subtitle {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .plan-content {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .plan-summary {
+            padding: 12px;
+            background: #1a1b1e;
+            border-left: 3px solid #2d6cdf;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+
+        .task-item {
+            background: #1a1b1e;
+            border: 1px solid #2a2b2e;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 6px;
+        }
+
+        .task-name {
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+
+        .task-description {
+            font-size: 11px;
+            color: #9a9a9a;
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+
+        .task-meta {
+            font-size: 10px;
+            color: #7a7a7a;
+        }
+
+        .plan-actions {
+            display: flex;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #1a1b1e;
+            border-top: 1px solid #2a2b2e;
+            flex-shrink: 0;
+        }
+
+        .plan-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .plan-btn-primary {
+            background: #28ca42;
+            color: #000;
+        }
+
+        .plan-btn-secondary {
+            background: #2a2b2e;
+            color: #e0e0e0;
+        }
+
+        /* Pane Grid */
+        .pane-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .layout-controls {
+            padding: 8px 12px;
+            background: #1a1b1e;
+            border-bottom: 1px solid #2a2b2e;
+            display: flex;
+            gap: 8px;
+            font-size: 11px;
+            color: #7a7a7a;
+        }
+
+        .pane-grid {
+            flex: 1;
+            display: grid;
+            gap: 0;
+            overflow: hidden;
+        }
+
+        .pane-grid.horizontal {
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: 1fr;
+        }
+
+        .agent-pane {
+            background: #14151a;
+            border: 1px solid #2a2b2e;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .pane-header {
+            background: #1a1b1e;
+            padding: 10px 12px;
+            border-bottom: 1px solid #2a2b2e;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .pane-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .agent-message {
+            background: #1a1b1e;
+            border: 1px solid #2a2b2e;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .message-meta {
+            font-size: 11px;
+            color: #9a9a9a;
+            margin-bottom: 8px;
+        }
+
+        .message-content {
+            font-size: 12px;
+            color: #e0e0e0;
+        }
+
+        .terminal-block {
+            background: #0d0e0f;
+            border: 1px solid #2a2b2e;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            padding: 6px 10px;
+            background: #1a1b1e;
+            border-bottom: 1px solid #2a2b2e;
+            font-size: 11px;
+            color: #7a7a7a;
+            font-family: 'Monaco', monospace;
+        }
+
+        .terminal-output {
+            padding: 12px;
+            font-family: 'Monaco', monospace;
+            font-size: 12px;
+            color: #c7c7c7;
+        }
+
+        .code-diff {
+            background: #0d0e0f;
+            border: 1px solid #2a2b2e;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-family: 'Monaco', monospace;
+            font-size: 11px;
+        }
+
+        .diff-file-header {
+            padding: 6px 10px;
+            background: #1a1b1e;
+            border-bottom: 1px solid #2a2b2e;
+            color: #9a9a9a;
+        }
+
+        .diff-line {
+            padding: 2px 10px;
+        }
+
+        .diff-add {
+            background: #28ca4215;
+            color: #3dd156;
+        }
+
+        .diff-remove {
+            background: #ff5f5715;
+            color: #ff7b73;
+        }
+
+        .success-text {
+            color: #3dd156;
+        }
+
+        .typing-indicator {
+            display: inline-block;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #14151a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2a2b2e;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function WarpDemo() {
+            const [stage, setStage] = useState('initial'); // initial, planning, executing
+            const [userInput, setUserInput] = useState('');
+            const [showPlan, setShowPlan] = useState(false);
+            const [agents, setAgents] = useState([]);
+            const [selectedAgent, setSelectedAgent] = useState(null);
+            const [tasks, setTasks] = useState([]);
+            const terminalRef = useRef(null);
+
+            useEffect(() => {
+                if (terminalRef.current) {
+                    terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+                }
+            }, [stage, showPlan]);
+
+            const handleSubmit = () => {
+                if (userInput.trim()) {
+                    setShowPlan(true);
+                    setUserInput('');
+                }
+            };
+
+            const executeMultiAgent = () => {
+                setStage('executing');
+                
+                // Initialize tasks
+                const newTasks = [
+                    { id: 1, name: 'Update API endpoint with new feature', agentId: 1, status: 'pending', completedAt: null },
+                    { id: 2, name: 'Deploy changes to staging server', agentId: 1, status: 'pending', completedAt: null },
+                    { id: 3, name: 'Restart production server', agentId: 1, status: 'pending', completedAt: null },
+                    { id: 4, name: 'Setup test environment', agentId: 2, status: 'pending', completedAt: null },
+                    { id: 5, name: 'Write integration tests', agentId: 2, status: 'pending', completedAt: null },
+                    { id: 6, name: 'Run test suite', agentId: 2, status: 'pending', completedAt: null },
+                    { id: 7, name: 'Wait for production server restart', agentId: 3, status: 'pending', completedAt: null },
+                    { id: 8, name: 'Smoke test production endpoint', agentId: 3, status: 'pending', completedAt: null },
+                    { id: 9, name: 'Update monitoring dashboards', agentId: 3, status: 'pending', completedAt: null },
+                ];
+                setTasks(newTasks);
+
+                // Initialize agents
+                const newAgents = [
+                    {
+                        id: 1,
+                        name: 'Agent 1: Backend Deploy',
+                        status: 'running',
+                        task: 'Deploying API changes to production',
+                        branch: 'feature/new-api-endpoint',
+                        progress: 0,
+                        messages: [],
+                        waitingFor: null,
+                        needsApproval: false
+                    },
+                    {
+                        id: 2,
+                        name: 'Agent 2: Test Suite',
+                        status: 'running',
+                        task: 'Running integration tests',
+                        branch: 'test/integration',
+                        progress: 0,
+                        messages: [],
+                        waitingFor: null,
+                        needsApproval: false
+                    },
+                    {
+                        id: 3,
+                        name: 'Agent 3: Production Verification',
+                        status: 'waiting',
+                        task: 'Waiting for server restart approval',
+                        branch: 'ops/prod-verification',
+                        progress: 0,
+                        messages: [],
+                        waitingFor: 1,
+                        needsApproval: false
+                    }
+                ];
+
+                setAgents(newAgents);
+                setSelectedAgent(1);
+
+                // Agent 1 - Task 1: Update API
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 1 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 1 ? {
+                            ...a,
+                            progress: 20,
+                            messages: [{
+                                time: '2 seconds ago',
+                                content: 'Updating API endpoint with new feature...',
+                                terminal: '$ git pull origin main\n$ vim src/api/users.js'
+                            }]
+                        } : a
+                    ));
+                }, 1000);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 1 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 2 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 1 ? {
+                            ...a,
+                            progress: 40,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: '3 seconds ago',
+                                    content: '✓ API endpoint updated. Deploying to staging...',
+                                    terminal: '$ git commit -m "Add new user feature"\n$ git push staging feature/new-api-endpoint'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 2500);
+
+                // Agent 1 - Task 2: Deploy to staging complete
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 2 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 3 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 1 ? {
+                            ...a,
+                            progress: 70,
+                            needsApproval: true,
+                            status: 'needs-approval',
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: '5 seconds ago',
+                                    content: '⚠️ Ready to restart production server. This will cause ~30s downtime.',
+                                    approval: {
+                                        action: 'sudo systemctl restart api-server',
+                                        description: 'Restart production API server to apply changes. Agent 3 needs this to complete verification.'
+                                    }
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 4000);
+
+
+                // Agent 2 - Test Suite
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 4 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 2 ? {
+                            ...a,
+                            progress: 30,
+                            messages: [{
+                                time: '2 seconds ago',
+                                content: 'Setting up test environment...',
+                                terminal: '$ npm run test:setup\nCreating test database...'
+                            }]
+                        } : a
+                    ));
+                }, 1500);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 4 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 5 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 2 ? {
+                            ...a,
+                            progress: 60,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: '4 seconds ago',
+                                    content: 'Writing integration tests for new endpoint...',
+                                    terminal: '$ vim tests/integration/users.test.js'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 3000);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 5 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 6 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 2 ? {
+                            ...a,
+                            progress: 90,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: 'Running test suite...',
+                                    terminal: '$ npm test\n✓ should create new user\n✓ should validate user data\n✓ should handle errors\n\n3 passing (89ms)'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 5500);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 6 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 2 ? {
+                            ...a,
+                            status: 'complete',
+                            progress: 100,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: '✅ All tests passing!'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 7000);
+
+                // Agent 3 - Waits initially, shows waiting message
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 7 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 3 ? {
+                            ...a,
+                            progress: 10,
+                            messages: [{
+                                time: '3 seconds ago',
+                                content: '⏸ Waiting for Agent 1 to restart production server before running smoke tests...'
+                            }]
+                        } : a
+                    ));
+                }, 2000);
+            };
+
+            const approveAgent = (agentId) => {
+                // Agent 1 approval - restart server
+                setTasks(prev => prev.map(t => t.id === 3 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                setAgents(prev => prev.map(a => 
+                    a.id === agentId ? {
+                        ...a,
+                        needsApproval: false,
+                        status: 'complete',
+                        progress: 100,
+                        messages: [
+                            ...a.messages,
+                            {
+                                time: 'Just now',
+                                content: '✓ Approved! Restarting server...',
+                                terminal: '$ sudo systemctl restart api-server\nStopping api-server...\nStarting api-server...\n✓ Server restarted successfully (32s)'
+                            }
+                        ]
+                    } : a
+                ));
+
+                // Unblock Agent 3 immediately
+                setTimeout(() => {
+                    setAgents(prev => prev.map(a => 
+                        a.id === 3 ? {
+                            ...a,
+                            status: 'running',
+                            waitingFor: null,
+                            progress: 30,
+                            task: 'Verifying production endpoint',
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: '✓ Server restarted! Running smoke tests...'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 500);
+
+                // Agent 3 continues with tasks
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 7 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 8 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 3 ? {
+                            ...a,
+                            progress: 65,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: 'Testing production endpoint...',
+                                    terminal: '$ curl https://api.prod.com/users\n✓ Status: 200 OK\n✓ Response time: 45ms'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 2000);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 8 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setTasks(prev => prev.map(t => t.id === 9 ? { ...t, status: 'in-progress' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 3 ? {
+                            ...a,
+                            progress: 90,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: 'Updating monitoring dashboards...'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 3500);
+
+                setTimeout(() => {
+                    setTasks(prev => prev.map(t => t.id === 9 ? { ...t, status: 'complete', completedAt: 'Just now' } : t));
+                    setAgents(prev => prev.map(a => 
+                        a.id === 3 ? {
+                            ...a,
+                            status: 'complete',
+                            progress: 100,
+                            messages: [
+                                ...a.messages,
+                                {
+                                    time: 'Just now',
+                                    content: '✅ Production verification complete! All systems operational.'
+                                }
+                            ]
+                        } : a
+                    ));
+                }, 5000);
+            };
+
+            return (
+                <div className="warp-window">
+                    <div className="top-bar">
+                        <div className="traffic-lights">
+                            <div className="traffic-light red"></div>
+                            <div className="traffic-light yellow"></div>
+                            <div className="traffic-light green"></div>
+                        </div>
+                        <div className="window-title">
+                            ~/code/api-server {stage === 'executing' && '- Multi-Agent Session'}
+                        </div>
+                        {stage === 'executing' && (
+                            <div className="agent-hub-btn">
+                                <span>⚡</span>
+                                <span>3 agents active</span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="main-container">
+                        {stage === 'executing' && (
+                            <div className="agent-sidebar">
+                                <div className="sidebar-header">
+                                    <div className="sidebar-title">Multi-Agent Hub</div>
+                                    <div className="sidebar-subtitle">Production Deploy • 3 agents</div>
+                                </div>
+                                
+                                {/* Task Tracker */}
+                                <div style={{
+                                    padding: '12px',
+                                    borderBottom: '1px solid #2a2b2e',
+                                    background: '#1a1b1e'
+                                }}>
+                                    <div style={{ fontSize: '11px', fontWeight: 600, marginBottom: '8px', color: '#e0e0e0' }}>
+                                        Task Progress ({tasks.filter(t => t.status === 'complete').length}/{tasks.length})
+                                    </div>
+                                    <div style={{ fontSize: '10px', color: '#7a7a7a' }}>
+                                        {tasks.filter(t => t.status === 'in-progress').map(t => (
+                                            <div 
+                                                key={t.id} 
+                                                style={{ 
+                                                    padding: '4px 0',
+                                                    cursor: 'pointer',
+                                                    color: '#4d9eff'
+                                                }}
+                                                onClick={() => setSelectedAgent(t.agentId)}
+                                            >
+                                                → {t.name}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="agents-list">
+                                    {agents.map(agent => (
+                                        <div 
+                                            key={agent.id}
+                                            className={`agent-item ${selectedAgent === agent.id ? 'selected' : ''}`}
+                                            onClick={() => setSelectedAgent(agent.id)}
+                                        >
+                                            <div className="agent-item-name">{agent.name}</div>
+                                            <div className={`agent-item-status status-${agent.status}`}>
+                                                {agent.status === 'needs-approval' ? 'approval' : agent.status}
+                                            </div>
+                                            <div className="agent-item-task">
+                                                {agent.waitingFor ? `⏸ Waiting for Agent ${agent.waitingFor}` : agent.task}
+                                            </div>
+                                            <div className="branch-tag">{agent.branch}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {stage === 'executing' ? (
+                            <div className="pane-container">
+                                <div className="layout-controls">
+                                    <span>Layout: Split ↔</span>
+                                </div>
+                                <div className="pane-grid horizontal">
+                                    {agents.map(agent => (
+                                        <div key={agent.id} className="agent-pane">
+                                            <div className="pane-header">
+                                                {agent.name} {agent.waitingFor && `⏸ (Waiting for Agent ${agent.waitingFor})`}
+                                            </div>
+                                            <div className="pane-content">
+                                                {agent.messages.length === 0 && agent.waitingFor && (
+                                                    <div className="agent-message">
+                                                        <div className="message-meta">Waiting</div>
+                                                        <div className="message-content">
+                                                            ⏸ Waiting for Agent {agent.waitingFor} to complete before starting...
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {agent.messages.map((msg, i) => (
+                                                    <div key={i}>
+                                                        <div className="agent-message">
+                                                            <div className="message-meta">{msg.time}</div>
+                                                            <div className="message-content">
+                                                                {msg.content}
+                                                                {msg.diff && (
+                                                                    <div className="code-diff">
+                                                                        <div className="diff-file-header">{msg.diff.file}</div>
+                                                                        {msg.diff.lines.map((line, j) => (
+                                                                            <div key={j} className={`diff-line diff-${line.type}`}>
+                                                                                {line.content}
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                                {msg.approval && (
+                                                                    <div style={{
+                                                                        background: '#ff9d0022',
+                                                                        border: '1px solid #ff9d00',
+                                                                        borderRadius: '6px',
+                                                                        padding: '12px',
+                                                                        marginTop: '10px'
+                                                                    }}>
+                                                                        <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '8px', color: '#ffb84d' }}>
+                                                                            Approval Required: {msg.approval.action}
+                                                                        </div>
+                                                                        <div style={{ fontSize: '11px', marginBottom: '12px', color: '#9a9a9a' }}>
+                                                                            {msg.approval.description}
+                                                                        </div>
+                                                                        <button
+                                                                            onClick={() => approveAgent(agent.id)}
+                                                                            style={{
+                                                                                background: '#28ca42',
+                                                                                color: '#000',
+                                                                                border: 'none',
+                                                                                padding: '8px 16px',
+                                                                                borderRadius: '6px',
+                                                                                fontSize: '12px',
+                                                                                fontWeight: 600,
+                                                                                cursor: 'pointer'
+                                                                            }}
+                                                                        >
+                                                                            ✓ Approve
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        {msg.terminal && (
+                                                            <div className="terminal-block">
+                                                                <div className="terminal-header">Terminal</div>
+                                                                <div className="terminal-output">
+                                                                    <div className="success-text" style={{ whiteSpace: 'pre-wrap' }}>{msg.terminal}</div>
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="terminal-container" ref={terminalRef}>
+                                <div className="terminal-line">
+                                    <span className="prompt">base ~/code/api-server</span>
+                                </div>
+
+                                {showPlan && (
+                                    <>
+                                        <div className="user-input">
+                                            I need to deploy our new API endpoint to production. Update the endpoint, restart the server, run integration tests, and verify everything works in production.
+                                        </div>
+
+                                        <div className="plan-card">
+                                            <div className="plan-header">
+                                <div className="plan-title">🤖 Multi-Agent Plan Generated</div>
+                                                <div className="plan-subtitle">
+                                                    I've identified 3 coordinated agents for this production deployment
+                                                </div>
+                                            </div>
+
+                                            <div className="plan-content">
+                                                <div className="plan-summary">
+                                                    <strong>Overview:</strong> Agent 1 deploys API changes and requires approval for production restart. Agent 2 runs tests independently. Agent 3 waits for the server restart approval before verifying production.
+                                                </div>
+
+                                                <div className="task-item">
+                                                    <div className="task-name">Agent 1: Backend Deploy</div>
+                                                    <div className="task-description">
+                                                        Update API endpoint, deploy to staging, then restart production. <strong>Requires approval</strong> for server restart.
+                                                    </div>
+                                                    <div className="task-meta">
+                                                        📁 src/api/ • 🌿 feature/new-api-endpoint • ⏱️ ~5 sec • ⚠️ Needs approval
+                                                    </div>
+                                                </div>
+
+                                                <div className="task-item">
+                                                    <div className="task-name">Agent 2: Test Suite</div>
+                                                    <div className="task-description">
+                                                        Setup test environment and run integration tests for new endpoint. Runs independently.
+                                                    </div>
+                                                    <div className="task-meta">
+                                                        📁 tests/integration/ • 🌿 test/integration • ⏱️ ~7 sec
+                                                    </div>
+                                                </div>
+
+                                                <div className="task-item">
+                                                    <div className="task-name">Agent 3: Production Verification</div>
+                                                    <div className="task-description">
+                                                        <strong>Waits for Agent 1's server restart</strong>, then smoke tests production endpoint and updates monitoring.
+                                                    </div>
+                                                    <div className="task-meta">
+                                                        📁 ops/monitoring/ • 🌿 ops/prod-verification • ⏱️ ~5 sec • ⏸ Depends on Agent 1 approval
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="plan-actions">
+                                                <button className="plan-btn plan-btn-secondary">Edit Tasks</button>
+                                                <button 
+                                                    className="plan-btn plan-btn-primary"
+                                                    onClick={executeMultiAgent}
+                                                >
+                                                    Execute Multi-Agent Plan →
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
+                                {!showPlan && (
+                                    <>
+                                        <div className="terminal-line" style={{ marginTop: '20px', color: '#7a7a7a' }}>
+                                            Type your request below to get started...
+                                        </div>
+
+                                        <div className="input-container">
+                                            <input
+                                                type="text"
+                                                className="input-box"
+                                                placeholder="I need to deploy our new API endpoint to production..."
+                                                value={userInput}
+                                                onChange={(e) => setUserInput(e.target.value)}
+                                                onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+                                            />
+                                            <button className="send-btn" onClick={handleSubmit}>
+                                                Send
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<WarpDemo />, document.getElementById('root'));
+    </script>
+</body>
+</html>
